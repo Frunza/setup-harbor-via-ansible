@@ -1,0 +1,112 @@
+# ansible/harbor.yml
+- name: prepare Harbor
+  hosts:
+    - harbor
+  gather_facts: true
+  become: yes
+  vars_files:
+    - harborVars.yml
+  tasks:        
+    - name: Ensure {{ harborPrepareDir }} directory exists
+      file:
+        path: "{{ harborPrepareDir }}"
+        state: directory
+
+    - name: Download Harbor installer
+      get_url:
+        url: "https://github.com/goharbor/harbor/releases/download/{{ harborVersion }}/harbor-offline-installer-{{ harborVersion }}.tgz"
+        dest: "{{ harborPrepareDir }}/harbor-offline-installer-{{ harborVersion }}.tgz"
+        force: no
+
+    - name: Ensure Harbor version directory exists
+      file:
+        path: "{{ harborPrepareDir }}/harbor-{{ harborVersion }}"
+        state: directory
+
+    - name: Extract Harbor installer
+      unarchive:
+        src: "{{ harborPrepareDir }}/harbor-offline-installer-{{ harborVersion }}.tgz"
+        dest: "{{ harborPrepareDir }}/harbor-{{ harborVersion }}"
+        remote_src: yes
+        creates: "{{ harborPrepareDir }}/harbor-{{ harborVersion }}/harbor/harbor.yml.tmpl"
+
+    - name: Copy Harbor template
+      copy:
+        src: "{{ harborPrepareDir }}/harbor-{{ harborVersion }}/harbor/harbor.yml.tmpl"
+        dest: "{{ harborPrepareDir }}/harbor-{{ harborVersion }}/harbor/harbor.yml"
+        remote_src: yes
+
+    - name: Update admin password
+      lineinfile:
+        path: "{{ harborPrepareDir }}/harbor-{{ harborVersion }}/harbor/harbor.yml"
+        regexp: 'harbor_admin_password:'
+        line: 'harbor_admin_password: {{ lookup("env", "HARBOR_PASSWORD") }}'
+
+    - name: Comment hostname
+      lineinfile:
+        path: "{{ harborPrepareDir }}/harbor-{{ harborVersion }}/harbor/harbor.yml"
+        regexp: '^hostname:'
+        line: "hostname: {{ harborHostname }}"
+
+    - name: Update external url
+      lineinfile:
+        path: "{{ harborPrepareDir }}/harbor-{{ harborVersion }}/harbor/harbor.yml"
+        regexp: '^# external_url:'
+        line: 'external_url: https://{{ harborHostname }}'
+
+    - name: Comment https
+      lineinfile:
+        path: "{{ harborPrepareDir }}/harbor-{{ harborVersion }}/harbor/harbor.yml"
+        regexp: '^https:'
+        line: '#https:'
+
+    - name: Comment https port
+      lineinfile:
+        path: "{{ harborPrepareDir }}/harbor-{{ harborVersion }}/harbor/harbor.yml"
+        regexp: '^  port: 443'
+        line: '#  port: 443'
+
+    - name: Comment certificate
+      lineinfile:
+        path: "{{ harborPrepareDir }}/harbor-{{ harborVersion }}/harbor/harbor.yml"
+        regexp: '^  certificate:'
+        line: '#  certificate: /your/certificate/path'
+      
+    - name: Comment key
+      lineinfile:
+        path: "{{ harborPrepareDir }}/harbor-{{ harborVersion }}/harbor/harbor.yml"
+        regexp: '^  private_key:'
+        line: '#  private_key: /your/private/key/path'
+
+    - name: Update data volume
+      lineinfile:
+        path: "{{ harborPrepareDir }}/harbor-{{ harborVersion }}/harbor/harbor.yml"
+        regexp: '^data_volume:'
+        line: 'data_volume: {{ harborDataDir }}'
+
+    - name: Ensure Harbor data directory exists
+      file:
+        path: "{{ harborDataDir }}"
+        state: directory
+
+    - name: Update trivy security check
+      lineinfile:
+        path: "{{ harborPrepareDir }}/harbor-{{ harborVersion }}/harbor/harbor.yml"
+        regexp: '^  security_check:'
+        line: '  security_check: vuln, config, secret'
+
+    - name: Ensure Harbor log directory exists
+      file:
+        path: "{{ harborLogDir }}"
+        state: directory
+
+    - name: Update log location
+      lineinfile:
+        path: "{{ harborPrepareDir }}/harbor-{{ harborVersion }}/harbor/harbor.yml"
+        regexp: '^    location:'
+        line: '    location: {{ harborLogDir }}'
+
+    - name: Create docker-compose.yml
+      shell: "./prepare"
+      args:
+        chdir: "{{ harborPrepareDir }}/harbor-{{ harborVersion }}/harbor/"

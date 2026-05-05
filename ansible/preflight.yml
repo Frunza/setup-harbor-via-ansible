@@ -1,0 +1,12 @@
+# ansible/preflight.yml
+- name: Validate inventory
+  hosts: localhost
+  gather_facts: false
+
+  tasks:
+    - name: Ensure exactly one server exists
+      ansible.builtin.assert:
+        that:
+          - groups['harbor'] is defined
+          - groups['harbor'] | length == 1
+        fail_msg: "Inventory must define exactly one host in [harbor]"

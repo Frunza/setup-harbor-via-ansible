@@ -1,0 +1,48 @@
+# ansible/tools.yml
+- name: prepare tooling
+  hosts: harbor
+  gather_facts: true
+  become: yes
+  vars_files:
+    - harborVars.yml
+  tasks:
+    - name: Ensure NFS client is installed
+      apt:
+        name: nfs-common
+        state: present
+
+    - name: Create systemd unit file for Harbor
+      copy:
+        dest: "/etc/systemd/system/{{ harborServiceName }}.service"
+        owner: root
+        group: root
+        mode: '0644'
+        content: |
+          [Unit]
+          Description=Start Harbor Docker Compose
+          Requires=docker.service
+          After=docker.service
+
+          [Service]
+          Type=oneshot
+          RemainAfterExit=yes
+          WorkingDirectory={{ harborPrepareDir }}/harbor-{{ harborVersion }}/harbor
+          ExecStart=docker compose up -d
+          ExecStop=docker compose down -v
+          TimeoutStartSec=0
+
+          [Install]
+          WantedBy=multi-user.target
+
+    - name: Reload systemd to pick up new Harbor service
+      command: systemctl daemon-reload
+
+    - name: Enable Harbor service to start on boot
+      systemd:
+        name: "{{ harborServiceName }}"
+        enabled: yes
+
+    - name: Start Harbor service immediately
+      systemd:
+        name: "{{ harborServiceName }}"
+        state: started

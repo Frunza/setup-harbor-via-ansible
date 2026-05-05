@@ -1,0 +1,10 @@
+harborServiceName: "harbor"
+harborHostname: "harbor.mycompany.com"
+harborVersion: v2.11.1
+harborPrepareDir: /var/lib/harbor
+harborBaseDir: /data/harbor
+harborDataDir: "{{ harborBaseDir }}/data"
+harborDatabaseDir: "{{ harborDataDir }}/database"
+harborRegistryDir: "{{ harborDataDir }}/registry"
+harborSecretDir: "{{ harborDataDir }}/secret"
+harborLogDir: "{{ harborBaseDir }}/log"
